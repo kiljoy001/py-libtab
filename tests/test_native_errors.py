@@ -46,7 +46,11 @@ def test_open_malformed_file_raises(tmp_path):
 def test_open_hint_recognises_undeclared_column():
     # The raw C message for an unquoted-space value is baffling; _open_hint
     # turns it into an actionable explanation. Pure function — pin it directly.
-    hint = native._open_hint("tab_open: row 0 has undeclared column %q%")
+    #
+    # The fixture previously read "%q%", which was the literal verb libtab
+    # emitted before %q was registered with fmtinstall. The real message now
+    # names the offending column, which is what makes the hint actionable.
+    hint = native._open_hint("tab_open: row 0 has undeclared column LLC")
     assert "unquoted" in hint
     assert 'payee="Widget LLC"' in hint
 

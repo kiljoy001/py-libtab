@@ -100,6 +100,39 @@ def test_rejection_is_repeatable(tmp_path):
             native.Tabula.open(path)
 
 
+def test_error_messages_substitute_names(tmp_path):
+    """%q must be registered, or messages name nothing.
+
+    Plan 9's %q is not a built-in fmt verb -- it needs an explicit
+    fmtinstall, and nothing in lib9 does that for a library. Without it every
+    message read "column %q% has unsupported type %q%", which says less than
+    no message at all: it looks like output while identifying nothing.
+
+    Pinned here because the failure is silent. Nothing crashes, nothing leaks,
+    and a suite that only checks "did this raise" passes either way.
+    """
+    cases = [
+        ("bad_type2.tab", "schema=t\n\tcol=alpha type=NONSENSE\n\nalpha=1\n",
+         ["alpha", "NONSENSE"]),
+        ("dup2.tab", "schema=t\n\tcol=beta\n\tcol=beta\n\nbeta=1\n",
+         ["beta"]),
+        ("empty2.tab", "schema=gamma\n\tcol=\n\tcol=b\n\nb=1\n",
+         ["gamma"]),
+    ]
+
+    for name, content, expected in cases:
+        path = _write(tmp_path, name, content)
+        try:
+            native.Tabula.open(path)
+        except Exception as exc:  # noqa: BLE001
+            msg = str(exc)
+            assert "%q" not in msg, f"unformatted verb in: {msg}"
+            for want in expected:
+                assert want in msg, f"{want!r} missing from: {msg}"
+        else:
+            raise AssertionError(f"{name} was not rejected")
+
+
 def test_valid_schema_still_opens(tmp_path):
     """The fix must not reject anything legitimate.
 
