@@ -300,7 +300,20 @@ def _check_error(lib: ctypes.CDLL, context: str) -> None:
     err = lib.tab_lasterror()
     msg = err.decode() if err else _UNKNOWN_ERROR
     if msg != "no error":
-        raise TabulaError(f"{context}: {msg}")
+        raise TabulaError(_prefix(context, msg))
+
+
+def _prefix(context: str, msg: str) -> str:
+    """Prepend `context` unless the C message already carries it.
+
+    Almost every tab_seterror call names its own function first, so blindly
+    prepending produced "tab_open: tab_open: schema t has empty column name".
+    The context is still added when the C side did not supply one -- a few
+    messages are raised from shared helpers and arrive unprefixed.
+    """
+    if msg.startswith(f"{context}:"):
+        return msg
+    return f"{context}: {msg}"
 
 
 def _open_hint(msg: str) -> str:

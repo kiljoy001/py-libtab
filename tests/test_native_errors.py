@@ -55,6 +55,38 @@ def test_open_hint_recognises_undeclared_column():
     assert 'payee="Widget LLC"' in hint
 
 
+def test_prefix_not_duplicated():
+    """The C side names its own function; Python must not name it again.
+
+    Almost every tab_seterror call begins with its function name, so blindly
+    prepending context produced "tab_open: tab_open: ...".
+    """
+    assert (
+        native._prefix("tab_open", "tab_open: schema t has empty column name")
+        == "tab_open: schema t has empty column name"
+    )
+
+
+def test_prefix_added_when_absent():
+    """A few messages come from shared helpers with no prefix of their own."""
+    assert (
+        native._prefix("tab_verify_hash", "column x is not HASHED")
+        == "tab_verify_hash: column x is not HASHED"
+    )
+
+
+def test_prefix_requires_the_colon():
+    """A longer function sharing a prefix must not be stripped.
+
+    Matching on "tab_open" alone would mangle a message from tab_opener or
+    any future name starting with the same characters.
+    """
+    assert (
+        native._prefix("tab_open", "tab_opened_something: went wrong")
+        == "tab_open: tab_opened_something: went wrong"
+    )
+
+
 def test_open_hint_silent_for_unrelated_errors():
     # A hint must not be appended to failures it can't explain.
     assert native._open_hint("tab_open: cannot open file: no such file") == ""
