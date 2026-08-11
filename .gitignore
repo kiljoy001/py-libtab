@@ -36,3 +36,8 @@ tests/fuzz/corpus_*/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9
 
 # Demo run artifact (examples/demo_tamper_evident.py writes ./payment.tab)
 examples/payment.tab
+
+# Lockfiles pin an application's resolved dependency tree. This is a library,
+# and examples/Pipfile pins libtab itself, so a committed lock would freeze a
+# snapshot of the package against its own source and go stale on every change.
+Pipfile.lock
