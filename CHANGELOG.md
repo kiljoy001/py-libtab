@@ -4,6 +4,30 @@ All notable changes to py-libtab are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-08-11
+
+The C sources now come from [kiljoy001/libtab](https://github.com/kiljoy001/libtab),
+which is the single place the Go, Python and 9lx copies are maintained. Three
+copies had drifted apart, each holding fixes the others lacked; this vendors
+their union.
+
+### Fixed
+- Hash buckets grow with the table. A table built by `tab_create` previously
+  kept its initial 16 buckets however many rows arrived, so every bucket walk
+  degraded into a full scan with an allocation per step. Measured on the C
+  side: 20,000 rows went from 4.52s to 0.02s, and 160,000 rows from 126.71s.
+- Error messages name the column or value they are about. Plan 9's `%q` is not
+  a built-in fmt verb, so without an explicit `fmtinstall` all 26 messages
+  using it printed the verb literally — `column %q% not in schema`.
+- A column rejected during schema parsing no longer leaks its strings.
+
+### Changed
+- `test_native_malformed_schema` asserts `TabulaError` rather than a bare
+  `Exception`, which also passed when the test itself raised `AttributeError`.
+- `examples/Pipfile.lock` is no longer tracked. A lockfile pins an
+  application's resolved dependency tree; this is a library, and the Pipfile
+  depends on libtab itself.
+
 ## [0.2.0] - 2026-07-27
 
 ### Added
