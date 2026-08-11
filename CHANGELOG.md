@@ -4,6 +4,38 @@ All notable changes to py-libtab are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-08-11
+
+Completes the row-index work started in 0.3.0. Growing the buckets fixed the
+bucket chains; two linear scans over `t->rows[]` remained, so a full-table
+write was still quadratic.
+
+### Fixed
+- `tab_add_row` no longer rescans every row after a deduplicated insert.
+  `already_present()` had just matched the row in its bucket chain and
+  discarded it. Any writer that shares a head value across rows hit this on
+  every row after the first. Measured on the C side, writing a table with two
+  cell mutations per row: 40,000 records 4.29s to 0.16s, 80,000 19.50s to
+  0.33s, 160,000 **82.96s to 0.64s**, and linear to 320,000.
+- `tab_rowmap_rehash` gained a form taking the `TabRow` the caller already
+  holds, instead of re-deriving it from the chain by walking every row. Kept
+  for correctness rather than measured gain: instrumenting the counter shows
+  that path fires once across a suite issuing 240,000 `tab_set` calls, because
+  `tab_set` only rehashes when a mutation changes the row's canonical hash.
+
+### Added
+- Regression tests for both, in the C suite. `test_set_scaling` asserts that
+  doubling the rows costs under 3x the time with cell mutation; quadratic
+  gives ~4x. `test_dedup_after_growth` re-adds every row in reverse and
+  asserts nothing is inserted — one duplicate means `tab_commit` writes two
+  rows for one logical record and `tab_open` reads them back as distinct.
+
+  Both needed care to detect anything, found by mutation testing. The scaling
+  test passed with the fix reverted until the head values were made to collide,
+  because unique keys never reach the dedup path. The dedup test passed until
+  the re-add was reversed, because ascending order revisits a stranded key
+  while its bucket is still the one it was stranded from.
+
 ## [0.3.0] - 2026-08-11
 
 The C sources now come from [kiljoy001/libtab](https://github.com/kiljoy001/libtab),
