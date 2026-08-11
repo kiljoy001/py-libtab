@@ -45,7 +45,7 @@ def test_empty_column_name_rejected(tmp_path):
         "empty_col.tab",
         "schema=t\n\tcol=\n\tcol=b\n\nb=1\n",
     )
-    with pytest.raises(Exception):
+    with pytest.raises(native.TabulaError):
         native.Tabula.open(path)
 
 
@@ -57,7 +57,7 @@ def test_unsupported_column_type_rejected(tmp_path):
         # ndb line ring, so a type on its own line belongs to no column.
         "schema=t\n\tcol=a type=NONSENSE\n\na=1\n",
     )
-    with pytest.raises(Exception):
+    with pytest.raises(native.TabulaError):
         native.Tabula.open(path)
 
 
@@ -67,19 +67,19 @@ def test_duplicate_column_rejected(tmp_path):
         "dup_col.tab",
         "schema=t\n\tcol=a\n\tcol=a\n\na=1\n",
     )
-    with pytest.raises(Exception):
+    with pytest.raises(native.TabulaError):
         native.Tabula.open(path)
 
 
 def test_empty_schema_name_rejected(tmp_path):
     path = _write(tmp_path, "empty_schema.tab", "schema=\n\tcol=a\n\na=1\n")
-    with pytest.raises(Exception):
+    with pytest.raises(native.TabulaError):
         native.Tabula.open(path)
 
 
 def test_schema_with_no_columns_rejected(tmp_path):
     path = _write(tmp_path, "no_cols.tab", "schema=t\n\na=1\n")
-    with pytest.raises(Exception):
+    with pytest.raises(native.TabulaError):
         native.Tabula.open(path)
 
 
@@ -96,7 +96,7 @@ def test_rejection_is_repeatable(tmp_path):
         "schema=t\n\tcol=\n\tcol=b\n\nb=1\n",
     )
     for _ in range(200):
-        with pytest.raises(Exception):
+        with pytest.raises(native.TabulaError):
             native.Tabula.open(path)
 
 

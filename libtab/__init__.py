@@ -15,10 +15,10 @@ toolchain; see vendor/README).
 """
 
 from .native import (
-    TabulaError,
     Column,
     Row,
     Tabula,
+    TabulaError,
     TabulaUnavailable,
     b64_decode,
     b64_encode,
@@ -40,20 +40,20 @@ NativeError = TabulaError
 NativeUnavailable = TabulaUnavailable
 
 __all__ = [
-    "TabulaError",
     "Column",
+    "NativeColumn",
+    "NativeError",
+    "NativeRow",
+    "NativeTable",
+    "NativeUnavailable",
     "Row",
     "Tabula",
+    "TabulaError",
     "TabulaUnavailable",
+    # deprecated aliases,
     "b64_decode",
     "b64_encode",
     "keypair",
     "seal",
     "unseal",
-    # deprecated aliases
-    "NativeTable",
-    "NativeColumn",
-    "NativeRow",
-    "NativeError",
-    "NativeUnavailable",
 ]
