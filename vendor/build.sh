@@ -120,9 +120,14 @@ build_lib libsec.a "$SRC/libsec/port" "${LIBSEC[@]}"
 
 # ---- libtab itself + monocypher + the 9pclient stub ----
 LIBTAB_SRC="$HERE/libtab_c"
-LIBTAB_OFILES=(tab_codec.c tab_create.c tab_error.c tab_hashed.c tab_iter.c
-    tab_open.c tab_persist.c tab_row.c tab_rowmap.c tab_serialize.c
-    tab_signed.c monocypher.c stub_9pclient.c getrandom_compat.c)
+# Keep in step with the C repository: scripts/sync-to.sh copies the sources
+# but cannot know this list, so a new file there is an undefined symbol
+# here. tab_emit.c, tab_text.c and tab_writer.c arrived with the streaming
+# writer and the text-encoding fix.
+LIBTAB_OFILES=(tab_codec.c tab_create.c tab_emit.c tab_error.c tab_hashed.c
+    tab_iter.c tab_open.c tab_persist.c tab_row.c tab_rowmap.c
+    tab_serialize.c tab_signed.c tab_text.c tab_writer.c
+    monocypher.c stub_9pclient.c getrandom_compat.c)
 objdir="$OUT/obj-libtab"
 mkdir -p "$objdir"
 echo "=== libtab (${#LIBTAB_OFILES[@]} files) ==="

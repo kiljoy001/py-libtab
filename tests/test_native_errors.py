@@ -112,85 +112,55 @@ def test_open_unquoted_space_value_gives_hint(tmp_path):
     assert "unquoted" in str(excinfo.value)
 
 
-def test_open_quoted_space_value_round_trips(tmp_path):
-    # The correct form: a double-quoted value with a space opens cleanly and
-    # the quotes are stripped on read.
-    path = tmp_path / "quoted.tab"
-    t = native.Tabula.create(
-        str(path), "payments", [native.Column("payee")],
-    )
-    t.add_row("payee", '"Widget LLC"')
-    t.commit()
-    t.close()
-    t2 = native.Tabula.open(str(path))
-    assert t2.get(t2.iter_rows()[0], "payee") == "Widget LLC"
-    t2.close()
+def test_values_are_stored_verbatim(tmp_path):
+    # The C layer encodes values on write and decodes on read, so what the
+    # caller passes is what comes back -- including the characters the raw
+    # ndb grammar reserves.
+    #
+    # This replaces four tests that documented the old constraint: a value
+    # with a space failed to open, a leading '#' read back empty, and the
+    # advice was to double-quote. All three are now wrong, and the advice
+    # is actively harmful -- double-quoting stores literal quotes.
+    cases = [
+        ("space", "Widget LLC"),
+        ("quote", 'The Number "e"'),
+        ("hash", "#abc"),
+        ("hash mid-value", "abc#def"),
+        ("literal nil", "nil"),
+        ("newline", "line one\nline two"),
+        ("tab", "a\tb"),
+        ("empty", ""),
+        ("plain", "plain"),
+    ]
+    for name, value in cases:
+        path = str(tmp_path / f"{abs(hash(name))}.tab")
+        t = native.Tabula.create(
+            path, "t", [native.Column("id"), native.Column("v")])
+        r = t.add_row("id", "x")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")   # no advice to follow any more
+            t.set(r, "v", value)
+        t.commit()
+        t.close()
+
+        t2 = native.Tabula.open(path)
+        assert t2.get(t2.search("id", "x")[0], "v") == value, name
+        t2.close()
 
 
-def test_leading_hash_value_is_dropped_as_comment(tmp_path):
-    # Known ndb-grammar constraint (documents the behavior, does not "fix"
-    # it — the writer trusts the caller with representation). A value that
-    # STARTS with '#' is parsed as an ndb comment on read, so it comes back
-    # empty. Unlike the unquoted-space case (which fails to open), this
-    # loses data silently — callers must avoid a leading '#' or quote it.
-    path = tmp_path / "hash.tab"
-    t = native.Tabula.create(str(path), "t", [native.Column("id"), native.Column("v")])
-    r = t.add_row("id", "x")
-    # set() warns about the silent-loss trap but still writes verbatim.
-    with pytest.warns(UserWarning, match="ndb grammar treats as a comment"):
-        t.set(r, "v", "#abc")
-    t.commit()
-    t.close()
-    t2 = native.Tabula.open(str(path))
-    r2 = t2.search("id", "x")[0]
-    assert t2.get(r2, "v") == ""          # dropped as a comment
-    t2.close()
-    # '#' mid-value is fine — only a leading '#' is reserved.
-    t3 = native.Tabula.create(str(tmp_path / "mid.tab"), "t", [native.Column("v")])
-    t3.add_row("v", "a#b")
-    t3.commit()
-    t3.close()
-    t4 = native.Tabula.open(str(tmp_path / "mid.tab"))
-    assert t4.get(t4.iter_rows()[0], "v") == "a#b"
-    t4.close()
-
-
-def test_leading_hash_warns_on_set_and_add_row(tmp_path):
-    # The sugar: because a leading '#' is lost silently, warn at WRITE time
-    # (set and add_row's head value) so the caller finds out immediately.
-    path = str(tmp_path / "w.tab")
-    t = native.Tabula.create(path, "t", [native.Column("id"), native.Column("v")])
-    with pytest.warns(UserWarning, match=r"starts with '#'"):
-        r = t.add_row("id", "#head")
-    with pytest.warns(UserWarning, match=r"Double-quote it"):
-        t.set(r, "v", "#val")
-    t.close()
-
-
-def test_no_hash_warning_for_safe_values(tmp_path, recwarn):
-    # Values that don't start with '#' (including '#' mid-value) must not warn.
-    path = str(tmp_path / "s.tab")
-    t = native.Tabula.create(path, "t", [native.Column("id"), native.Column("v")])
-    r = t.add_row("id", "row")
-    t.set(r, "v", "a#b")
-    t.set(r, "v", "plain")
-    t.close()
-    assert not [w for w in recwarn.list if issubclass(w.category, UserWarning)]
-
-
-def test_leading_hash_quoted_survives(tmp_path):
-    # And the documented fix works: quoting a leading-'#' value keeps it
-    # (no warning either, since the written value starts with a quote).
+def test_quoted_input_is_not_unquoted(tmp_path):
+    # The corollary, and the reason the old advice is now harmful: a value
+    # that really does begin and end with quote characters keeps them.
     path = str(tmp_path / "q.tab")
-    t = native.Tabula.create(path, "t", [native.Column("id"), native.Column("v")])
+    t = native.Tabula.create(
+        path, "t", [native.Column("id"), native.Column("v")])
     r = t.add_row("id", "x")
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")  # any warning would fail here
-        t.set(r, "v", '"#abc"')
+    t.set(r, "v", '"#abc"')
     t.commit()
     t.close()
+
     t2 = native.Tabula.open(path)
-    assert t2.get(t2.search("id", "x")[0], "v") == "#abc"
+    assert t2.get(t2.search("id", "x")[0], "v") == '"#abc"'
     t2.close()
 
 
